@@ -10,9 +10,10 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-screen-webfont@1.7.0/style.css">
 <style>
 *{box-sizing:border-box}
-:root{--bg:#FCFAF6;--tx:#222;--t2:#8C877D;--ln:#EAE5DB;--ac:#4A8B6F;--pop:#fff;--fs:19px;--lh:1.9;--ff:"LXGW WenKai Screen",serif;--nf:serif;--nc:#8C6E4F;--id:0;--mw:760px;--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
+:root{--bg:#FCFAF6;--tx:#222;--t2:#8C877D;--ln:#EAE5DB;--ac:#4A8B6F;--pop:#fff;--fs:19px;--lh:1.9;--ff:"LXGW WenKai Screen",serif;--nf:serif;--nc:#8C6E4F;--id:0;--mw:760px;--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px);--bgimg:none;--bgop:0}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--tx);font:15px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+body::before{content:'';position:fixed;inset:0;z-index:-1;background-image:var(--bgimg,none);background-size:cover;background-position:center;background-repeat:no-repeat;opacity:var(--bgop,0);pointer-events:none;transition:opacity .2s}
 button,input,textarea{font:inherit;color:inherit}
 button{border:0;background:none;cursor:pointer}
 .app{position:fixed;inset:0;display:flex;flex-direction:column}
@@ -105,14 +106,15 @@ body.dk #rd .ih{color:#b0aaa0}
 </div>
 <div id="bar"><button data-a="copy">复制</button><button class="pst" data-a="paste">粘贴</button><button data-a="all">全选</button><button data-a="note">批注</button></div>
 <div id="sc"></div><section id="sh" role="dialog" aria-modal="true"><div class="hd"><b id="shT"></b><button class="ib" id="sx" aria-label="关闭">✕</button></div><div id="sb"></div></section>
-<input type="file" id="fi" hidden accept=".txt,.md,.markdown,text/*"><input type="file" id="ai" hidden accept="image/*"><div id="tt"></div>
+<input type="file" id="fi" hidden accept=".txt,.md,.markdown,text/*"><input type="file" id="ai" hidden accept="image/*"><input type="file" id="bgi" hidden accept="image/*"><input type="file" id="fti" hidden accept=".woff2,.woff,.ttf,.otf,font/*"><div id="tt"></div>
 <script>
 (()=>{
 const $=i=>document.getElementById(i),S=localStorage;
 const get=(k,d)=>{try{const v=JSON.parse(S.getItem(k));return v==null?d:v}catch(e){return d}};
 const put=(k,v)=>{try{S.setItem(k,JSON.stringify(v))}catch(e){toast('存储空间不足')}};
+const tryPut=(key,val)=>{try{S.setItem(key,JSON.stringify(val));return true}catch(e){return false}};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const rid=()=>Math.random().toString(36).slice(2,10),cnt=t=>t.replace(/\s/g,'').length,pad=n=>(n<10?'0':'')+n;
+const rid=()=>Math.random().toString(36).slice(2,10),cnt=t=>String(t||'').replace(/\s/g,'').length,pad=n=>(n<10?'0':'')+n;
 const ft=t=>{const d=new Date(t),n=new Date();return(d.toDateString()===n.toDateString()?'':(d.getMonth()+1)+'月'+d.getDate()+'日 ')+pad(d.getHours())+':'+pad(d.getMinutes())};
 const plain=s=>String(s).replace(/[*_`~#>\[\]()]/g,'').replace(/\s+/g,'');
 const safe=a=>/^data:image\/(png|jpe?g|webp);base64,/.test(a||'')?a:'';
@@ -120,6 +122,23 @@ const FONTS={lxgw:'"LXGW WenKai Screen","LXGW WenKai",serif',song:'"宋体",SimS
 const NM={lxgw:'霞鹜文楷',song:'宋体',kai:'楷体',hei:'黑体'},DOCF={lxgw:'LXGW WenKai',song:'宋体',kai:'楷体',hei:'黑体'};
 const BGS=['#FFFFFF','#FCFAF6','#F5EDD8','#EAF1EA','#E9EDF2','#2A2A2E'],NCS=['#8C6E4F','#666666','#3A5573','#9C4A4A','#3F6B55','#6B4E6B'];
 const WIDTHS=[{v:640,l:'窄'},{v:760,l:'标准'},{v:900,l:'宽'},{v:1100,l:'更宽'},{v:9999,l:'全宽'}];
+
+/* ---------- IndexedDB：存放自定义字体 ---------- */
+const idb=(()=>{
+  let dbp;
+  const db=()=>dbp||(dbp=new Promise((res,rej)=>{
+    if(!('indexedDB' in window))return rej(new Error('no idb'));
+    const r=indexedDB.open('gh-fonts',1);
+    r.onupgradeneeded=()=>{try{r.result.createObjectStore('f')}catch(e){}};
+    r.onsuccess=()=>res(r.result);
+    r.onerror=()=>rej(r.error);
+  }));
+  return{
+    get:key=>db().then(d=>new Promise((res,rej)=>{const q=d.transaction('f').objectStore('f').get(key);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})),
+    set:(key,val)=>db().then(d=>new Promise((res,rej)=>{const q=d.transaction('f','readwrite').objectStore('f').put(val,key);q.onsuccess=()=>res();q.onerror=()=>rej(q.error)})),
+    del:key=>db().then(d=>new Promise((res,rej)=>{const q=d.transaction('f','readwrite').objectStore('f').delete(key);q.onsuccess=()=>res();q.onerror=()=>rej(q.error)}))
+  };
+})();
 
 /* ---------- room 命名空间 ---------- */
 const params=new URLSearchParams(location.search);
@@ -136,7 +155,7 @@ if(room==='default'&&!S.getItem(k('docs'))&&S.getItem('gh.docs')){
   }catch(e){}
 }
 
-const DEF={size:19,lh:1.9,font:'lxgw',bg:'#FCFAF6',nf:'song',nc:'#8C6E4F',indent:false,width:760,goal:2000};
+const DEF={size:19,lh:1.9,font:'lxgw',bg:'#FCFAF6',nf:'song',nc:'#8C6E4F',indent:false,width:760,goal:2000,bgImg:'',bgOp:.25,customFonts:[]};
 const cfg=Object.assign({},DEF,get(k('cfg'),{}));
 let docs=get(k('docs'),[]),cur=S.getItem(k('cur')),user=get('gh.user',{name:'',avatar:''}),reading=false,st={q:''},tm;
 let cid=S.getItem('gh.cid');if(!cid){cid=rid();S.setItem('gh.cid',cid)}
@@ -162,7 +181,6 @@ function goalState(){
 }
 function updateGoalUI(){
   const g=goalState();
-  // 字数按钮上显示今日进度缩写
   const s=selText();
   const base=(s.trim()?'选中 '+cnt(s)+' / ':'')+cnt(ed.value)+' 字';
   ct.textContent=base+(g.written>0?' · 今日+'+g.written:'');
@@ -173,24 +191,50 @@ const lum=h=>{const n=parseInt(h.slice(1),16);return(.2126*(n>>16)+.7152*((n>>8)
 function apply(){
   const r=document.documentElement.style,dk=lum(cfg.bg)<.45;
   document.body.classList.toggle('dk',dk);
-  [['--bg',cfg.bg],['--tx',dk?'#E6E2D8':'#222'],['--t2',dk?'#9a968c':'#8C877D'],['--ln',dk?'#46464b':'#EAE5DB'],['--pop',dk?'#35353a':'#fff'],['--ac',dk?'#7CC4A0':'#4A8B6F'],['--fs',cfg.size+'px'],['--lh',cfg.lh],['--ff',FONTS[cfg.font]],['--nf',FONTS[cfg.nf]],['--nc',cfg.nc],['--id',cfg.indent?'2em':'0'],['--mw',(cfg.width>=9999?'100%':cfg.width+'px')]].forEach(x=>r.setProperty(x[0],x[1]));
+  [['--bg',cfg.bg],['--tx',dk?'#E6E2D8':'#222'],['--t2',dk?'#9a968c':'#8C877D'],['--ln',dk?'#46464b':'#EAE5DB'],['--pop',dk?'#35353a':'#fff'],['--ac',dk?'#7CC4A0':'#4A8B6F'],['--fs',cfg.size+'px'],['--lh',cfg.lh],['--ff',FONTS[cfg.font]||FONTS.lxgw],['--nf',FONTS[cfg.nf]||FONTS.song],['--nc',cfg.nc],['--id',cfg.indent?'2em':'0'],['--mw',(cfg.width>=9999?'100%':cfg.width+'px')],['--bgimg',cfg.bgImg?`url(${cfg.bgImg})`:'none'],['--bgop',cfg.bgImg?String(cfg.bgOp):'0']].forEach(x=>r.setProperty(x[0],x[1]));
   document.querySelector('meta[name=theme-color]').content=cfg.bg;
+}
+
+/* ---------- 自定义字体加载 ---------- */
+function addFontFace(name,buf){
+  const ff=new FontFace(name,buf);
+  return ff.load().then(f=>{document.fonts.add(f);FONTS[name]=`"${name}",serif`;NM[name]=name;DOCF[name]=name});
+}
+async function loadCustomFonts(){
+  const list=cfg.customFonts||[];
+  for(const f of list){
+    try{const buf=await idb.get('font:'+f.id);if(buf)await addFontFace(f.n,buf)}catch(e){}
+  }
+  apply();if(reading)render();
+}
+async function delFont(id){
+  const item=(cfg.customFonts||[]).find(x=>x.id===id);
+  if(!item)return;
+  if(!confirm('删除字体「'+item.n+'」？正在使用它的文稿会回退到默认字体。'))return;
+  try{await idb.del('font:'+id)}catch(e){}
+  delete FONTS[item.n];delete NM[item.n];delete DOCF[item.n];
+  cfg.customFonts=(cfg.customFonts||[]).filter(x=>x.id!==id);
+  if(cfg.font===item.n)cfg.font='lxgw';
+  if(cfg.nf===item.n)cfg.nf='song';
+  put(k('cfg'),cfg);apply();
+  const y=sb.scrollTop;fonts();sb.scrollTop=y;
+  toast('已删除字体');
 }
 
 /* ---------- 文稿与保存 ---------- */
 const sync=()=>{const d=doc();if(d&&(d.title!==ti.value||d.content!==ed.value)){d.title=ti.value;d.content=ed.value;d.updated=Date.now()}};
-function snap(force){const d=doc();if(!d||!d.content.trim())return;const key=k('v.'+d.id),v=get(key,[]),l=v[0];
+function snap(force){const d=doc();if(!d||!String(d.content||'').trim())return;const key=k('v.'+d.id),v=get(key,[]),l=v[0];
  if(l&&l.c===d.content)return;if(!force&&l&&Date.now()-l.t<18e4)return;v.unshift({t:Date.now(),c:d.content});put(key,v.slice(0,30))}
 function save(){sync();put(k('docs'),docs);snap();updateGoalUI()}
 const later=()=>{clearTimeout(tm);tm=setTimeout(save,600)};
-function load(){const d=doc();ti.value=d.title;ed.value=d.content;ed.scrollTop=0;stat();badge();if(reading)render();updateGoalUI()}
+function load(){const d=doc();ti.value=d.title||'';ed.value=d.content||'';ed.scrollTop=0;stat();badge();if(reading)render();updateGoalUI()}
 function open(id){save();cur=id;S.setItem(k('cur'),id);load()}
 function newDoc(d){save();d=d||blank();docs.unshift(d);cur=d.id;S.setItem(k('cur'),cur);put(k('docs'),docs);load();closeSheet()}
 
 /* ---------- Markdown / 阅读 ---------- */
 const inl=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/\*([^*]+)\*/g,'<i>$1</i>').replace(/~~([^~]+)~~/g,'<del>$1</del>').replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
 function md(src){const o=[];let code=null,m;
- for(const L of src.split(/\r?\n/)){
+ for(const L of String(src||'').split(/\r?\n/)){
   if(/^\s*```/.test(L)){if(code){o.push({h:'<pre><code>'+esc(code.join('\n'))+'</code></pre>',t:plain(code.join(''))});code=null}else code=[];continue}
   if(code){code.push(L);continue}if(!L.trim())continue;
   if(m=L.match(/^(#{1,6})\s+(.*)$/))o.push({h:`<h${m[1].length}>${inl(m[2])}</h${m[1].length}>`,t:plain(m[2])});
@@ -201,7 +245,7 @@ function md(src){const o=[];let code=null,m;
  if(code)o.push({h:'<pre><code>'+esc(code.join('\n'))+'</code></pre>',t:''});return o}
 const cHtml=c=>`<div class="ic${c.resolved?' rs':''}" data-cid="${c.id}"><div class="ih">${ava(c,16)}<span>${esc(c.author||'匿名')}</span>${c.resolved?'<span>· 已解决</span>':''}</div><div class="cb">${esc(c.text)}</div>${(c.replies||[]).map(r=>`<div class="ir"><b>${esc(r.author)}</b>：${esc(r.text)}</div>`).join('')}</div>`;
 function build(d){const bl=md(d.content),cm={};
- d.comments.forEach(c=>{const key=plain((c.quote||'').split(/\n/).find(l=>l.trim())||'');let i=bl.findIndex(b=>key&&b.t.includes(key));if(i<0)i=Math.max(0,bl.length-1);(cm[i]=cm[i]||[]).push(c)});
+ (d.comments||[]).forEach(c=>{const key=plain((c.quote||'').split(/\n/).find(l=>l.trim())||'');let i=bl.findIndex(b=>key&&b.t.includes(key));if(i<0)i=Math.max(0,bl.length-1);(cm[i]=cm[i]||[]).push(c)});
  return bl.map((b,i)=>b.h+(cm[i]||[]).map(cHtml).join('')).join('')||'<p>还没有内容。</p>'}
 function render(){sync();rd.innerHTML=build(doc())}
 function setReading(on){reading=on;document.body.classList.toggle('rm',on);$('bm').textContent=on?'编辑':'阅读';$('bm').classList.toggle('on',on);if(on){fb.classList.remove('on');render()}bar.classList.remove('on');stat()}
@@ -221,7 +265,7 @@ bar.onclick=e=>{const a=e.target.dataset.a;if(!a)return;
 
 /* 底部弹层通用 */
 function sheet(title,html,on){shT.textContent=title;sb.innerHTML=html;sc.classList.add('on');sh.classList.add('on');
- sb.onclick=e=>{const t=e.target.closest('[data-a]');if(t&&on)on(e)};
+ sb.onclick=e=>{const t=e.target.closest('[data-a],[data-k]');if(t&&on)on(e)};
  sb.oninput=e=>{if(e.target.type==='range'&&on)on(e)};
  $('sx').onclick=closeSheet;sc.onclick=closeSheet}
 function closeSheet(){sc.classList.remove('on');sh.classList.remove('on')}
@@ -244,20 +288,20 @@ $('fi').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;co
  r.onload=()=>{const d=blank();d.title=f.name.replace(/\.\w+$/,'');d.content=String(r.result||'');newDoc(d);toast('已导入：'+f.name)};r.readAsText(f,'UTF-8')};
 
 /* 批注（含回复） */
-const badge=()=>{const n=doc().comments.filter(c=>!c.resolved).length,b=$('bdg');b.textContent=n>99?'99+':n;b.style.display=n?'':'none'};
+const badge=()=>{const n=(doc().comments||[]).filter(c=>!c.resolved).length,b=$('bdg');b.textContent=n>99?'99+':n;b.style.display=n?'':'none'};
 function locate(c){closeSheet();if(reading){const n=rd.querySelector('.ic[data-cid="'+c.id+'"]');if(n)n.scrollIntoView({behavior:'smooth',block:'center'});return}
  const i=ed.value.indexOf(c.quote);if(i<0)return toast('原文已被修改，无法定位');
  ed.focus();ed.setSelectionRange(i,i+c.quote.length);ed.scrollTop=i/Math.max(1,ed.value.length)*(ed.scrollHeight-ed.clientHeight)}
-function comments(){const d=doc(),cs=d.comments.slice().sort((a,b)=>(a.resolved?1:0)-(b.resolved?1:0)||b.t-a.t);
+function comments(){const d=doc(),cs=(d.comments||[]).slice().sort((a,b)=>(a.resolved?1:0)-(b.resolved?1:0)||b.t-a.t);
  const done=()=>{d.updated=Date.now();put(k('docs'),docs);badge();if(reading)render();comments()};
  sheet('批注（'+cs.filter(c=>!c.resolved).length+' 待处理）',(st.q?`<div class="cp"><blockquote>${esc(st.q.slice(0,140))}</blockquote><textarea id="cn" placeholder="写下批注…"></textarea><button class="pb" data-a="post">发布批注</button></div>`:'<p class="tip">先在正文里选中一段文字，再点「批注」添加。</p>')
   +cs.map(c=>`<div class="cc${c.resolved?' rs':''}" data-id="${c.id}">${c.quote?`<blockquote>${esc(c.quote.slice(0,100))}</blockquote>`:''}<div>${esc(c.text)}</div><small>${esc(c.author)} · ${ft(c.t)}</small>${(c.replies||[]).map(r=>`<div class="ir"><b>${esc(r.author)}</b> ${esc(r.text)} <small>${ft(r.t)}</small></div>`).join('')}<div class="rr"><input placeholder="回复…"><button data-a="reply">回复</button></div><div class="ac"><button data-a="go">定位</button><button data-a="res">${c.resolved?'重新打开':'已解决'}</button><button data-a="del">删除</button></div></div>`).join(''),e=>{
   const t=e.target.closest('[data-a]');if(!t||e.type!=='click')return;const a=t.dataset.a;
-  if(a==='post'){const v=$('cn').value.trim();if(!v)return toast('批注内容不能为空');d.comments.push({id:rid(),quote:st.q,text:v,author:me(),avatar:user.avatar,t:Date.now(),resolved:false,replies:[]});st.q='';return done()}
-  const r=t.closest('[data-id]'),c=d.comments.find(x=>x.id===(r&&r.dataset.id));if(!c)return;
+  if(a==='post'){const v=$('cn').value.trim();if(!v)return toast('批注内容不能为空');d.comments=d.comments||[];d.comments.push({id:rid(),quote:st.q,text:v,author:me(),avatar:user.avatar,t:Date.now(),resolved:false,replies:[]});st.q='';return done()}
+  const r=t.closest('[data-id]'),c=(d.comments||[]).find(x=>x.id===(r&&r.dataset.id));if(!c)return;
   if(a==='reply'){const v=r.querySelector('input').value.trim();if(!v)return;(c.replies=c.replies||[]).push({id:rid(),author:me(),avatar:user.avatar,text:v,t:Date.now()});done()}
   else if(a==='res'){c.resolved=!c.resolved;done()}
-  else if(a==='del'){if(confirm('删除这条批注及其回复？')){d.comments=d.comments.filter(x=>x!==c);done()}}
+  else if(a==='del'){if(confirm('删除这条批注及其回复？')){d.comments=(d.comments||[]).filter(x=>x!==c);done()}}
   else locate(c)});
  sb.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&e.target.placeholder==='回复…')e.target.nextElementSibling.click()}}
 
@@ -283,12 +327,12 @@ $('f1').onclick=()=>{if(!fq.value)return;if(ed.value.slice(ed.selectionStart,ed.
 $('fa').onclick=()=>{const n=hits().length;if(!n)return toast('没有找到');sync();snap(true);
  ed.value=ed.value.replace(new RegExp(fq.value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'),()=>fr.value);fire();fq.oninput();toast('已替换 '+n+' 处')};
 
-/* 字体与外观 + 写作目标 + 快捷键 */
+/* 字体与外观 + 背景图 + 自定义字体 */
 function fonts(){
-  const ch=(kk,v,l,s)=>`<button class="ch${cfg[kk]===v?' on':''}" data-k="${kk}" data-v="${v}" ${s||''}>${l}</button>`;
+  const ch=(kk,v,l,s)=>`<button class="ch${cfg[kk]===v?' on':''}" data-k="${kk}" data-v="${esc(v)}" ${s||''}>${l}</button>`;
   const fl=kk=>Object.keys(FONTS).map(x=>ch(kk,x,NM[x],`style="font-family:${FONTS[x].replace(/"/g,'&quot;')}"`)).join('');
   const sw=(kk,l)=>l.map(c=>`<button class="sw${cfg[kk]===c?' on':''}" data-k="${kk}" data-v="${c}" style="background:${c}" aria-label="${c}"></button>`).join('');
-  const g=goalState();
+  const g=goalState(),cfs=cfg.customFonts||[];
   sheet('字体与外观',
     `<h4>正文字体</h4><div class="cl">${fl('font')}</div>
      <h4>字号 <span>${cfg.size}</span>px</h4><input type="range" data-k="size" min="14" max="36" value="${cfg.size}">
@@ -296,8 +340,14 @@ function fonts(){
      <h4>阅读宽度</h4><div class="cl">${WIDTHS.map(w=>ch('width',w.v,w.l)).join('')}</div>
      <h4>首行缩进</h4><div class="cl">${ch('indent',true,'开')}${ch('indent',false,'关')}</div>
      <h4>背景色</h4><div class="cl">${sw('bg',BGS)}</div>
+     <h4>背景图</h4>
+     <div class="cl"><button class="ch" data-a="bgup">${cfg.bgImg?'更换背景图':'上传背景图'}</button>${cfg.bgImg?'<button class="ch" data-a="bgrm">移除背景图</button>':''}</div>
+     ${cfg.bgImg?`<h4>背景透明度 <span>${Math.round(cfg.bgOp*100)}%</span></h4><input type="range" data-k="bgOp" min="0" max="100" value="${Math.round(cfg.bgOp*100)}">`:''}
      <h4>批注字体</h4><div class="cl">${fl('nf')}</div>
      <h4>批注颜色</h4><div class="cl">${sw('nc',NCS)}</div>
+     <h4>自定义字体</h4>
+     <div class="cl"><button class="ch" data-a="ftup">上传字体文件（woff2/woff/ttf/otf）</button></div>
+     ${cfs.length?`<div class="cl">${cfs.map(f=>`<button class="ch" data-a="ftrm" data-fid="${f.id}">删除「${esc(f.n)}」</button>`).join('')}</div>`:''}
      <h4>每日写作目标</h4>
      <div class="goal-box">
        <div class="goal-meta"><span>今日已写 <b style="color:var(--tx)">${g.written}</b> 字</span><span>目标 ${g.target} 字</span></div>
@@ -305,14 +355,33 @@ function fonts(){
        <div class="goal-meta"><span>完成 ${g.pct}%</span><span>${g.written>=g.target?'已达标 ✨':'加油'}</span></div>
      </div>
      <h4>目标字数 <span>${cfg.goal}</span></h4><input type="range" data-k="goal" min="500" max="10000" step="100" value="${cfg.goal}">
-     <p class="tip">快捷键：Ctrl/Cmd + S 保存 · Ctrl/Cmd + F 查找 · Esc 关闭面板<br>今日字数按「当天首次打开时的字数」为起点计算。</p>`,
+     <p class="tip">快捷键：Ctrl/Cmd + S 保存 · Ctrl/Cmd + F 查找 · Esc 关闭面板<br>背景图和字体只保存在本机浏览器；字体文件较大，存放在 IndexedDB 中。</p>`,
     e=>{
-      const t=e.target;if(!t.dataset.k)return;
-      const kk=t.dataset.k;
-      if(t.type==='range'){cfg[kk]=+t.value;const sp=t.previousElementSibling;if(sp&&sp.tagName==='H4')sp.querySelector('span').textContent=t.value}
-      else{if(e.type!=='click')return;const v=t.dataset.v;cfg[kk]=v==='true'||(v==='false'?false:(isNaN(+v)?v:+v))}
-      apply();put(k('cfg'),cfg);if(reading)render();if(t.type!=='range'){const y=sb.scrollTop;fonts();sb.scrollTop=y}
-      updateGoalUI()
+      const tk=e.target.closest('[data-k]');
+      if(tk){
+        const kk=tk.dataset.k;
+        if(tk.type==='range'){
+          if(kk==='bgOp')cfg.bgOp=+tk.value/100;
+          else cfg[kk]=+tk.value;
+          const sp=tk.previousElementSibling;
+          if(sp&&sp.tagName==='H4'){const s=sp.querySelector('span');if(s)s.textContent=kk==='bgOp'?tk.value+'%':tk.value}
+        }else{
+          if(e.type!=='click')return;
+          const v=tk.dataset.v;
+          cfg[kk]=v==='true'||(v==='false'?false:(isNaN(+v)?v:+v));
+        }
+        apply();put(k('cfg'),cfg);if(reading)render();
+        if(tk.type!=='range'){const y=sb.scrollTop;fonts();sb.scrollTop=y}
+        updateGoalUI();
+        return;
+      }
+      const ta=e.target.closest('[data-a]');
+      if(!ta||e.type!=='click')return;
+      const a=ta.dataset.a;
+      if(a==='bgup')$('bgi').click();
+      else if(a==='bgrm'){cfg.bgImg='';put(k('cfg'),cfg);apply();const y=sb.scrollTop;fonts();sb.scrollTop=y}
+      else if(a==='ftup')$('fti').click();
+      else if(a==='ftrm')delFont(ta.dataset.fid);
     })
 }
 
@@ -320,7 +389,7 @@ function fonts(){
 function stats(){
   const t=ed.value,r=(a,b)=>`<div class="row" style="cursor:default"><span>${a}</span><b>${b}</b></div>`,n=cnt(t),g=goalState();
   sheet('字数与目标',
-    r('总字数（不含空白）',n)+r('含空白字符',t.length)+r('汉字',(t.match(/[\u4e00-\u9fff]/g)||[]).length)+r('英文单词',(t.match(/[A-Za-z]+/g)||[]).length)+r('段落',t.split(/\n+/).filter(x=>x.trim()).length)+r('预计阅读',n?Math.max(1,Math.ceil(n/400))+' 分钟':'—')+r('批注',doc().comments.length+' 条')+(selText().trim()?r('当前选中',cnt(selText())+' 字'):'')+
+    r('总字数（不含空白）',n)+r('含空白字符',t.length)+r('汉字',(t.match(/[\u4e00-\u9fff]/g)||[]).length)+r('英文单词',(t.match(/[A-Za-z]+/g)||[]).length)+r('段落',t.split(/\n+/).filter(x=>x.trim()).length)+r('预计阅读',n?Math.max(1,Math.ceil(n/400))+' 分钟':'—')+r('批注',(doc().comments||[]).length+' 条')+(selText().trim()?r('当前选中',cnt(selText())+' 字'):'')+
     `<div class="goal-box"><div class="goal-meta"><span>今日已写</span><b style="color:var(--tx)">${g.written} 字</b></div>
      <div class="goal-bar"><i style="width:${g.pct}%"></i></div>
      <div class="goal-meta"><span>目标 ${g.target} 字 · ${g.pct}%</span><span>${g.written>=g.target?'已达标 ✨':'继续加油'}</span></div></div>
@@ -332,12 +401,12 @@ ct.onclick=stats;
 /* 导出 */
 function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2e3)}
 function exp(){sync();sheet('导出','<button class="pb" data-a="doc">Word 文档（含批注）</button><button class="pb g" data-a="txt">纯文本 / Markdown</button><button class="pb g" data-a="cp">复制全文</button><p class="tip">Word 沿用当前字体与行距；批注在对应段落下方，使用批注字体与颜色。</p>',e=>{
-  const a=e.target.dataset.a;if(!a)return;const d=doc(),nm=(d.title||'无标题').replace(/[\\/:*?"<>|]/g,'_');
-  if(a==='txt'){dl(new Blob([d.content],{type:'text/plain;charset=utf-8'}),nm+'.txt');closeSheet()}
-  else if(a==='cp'){copy(d.content);closeSheet()}
-  else{const pt=Math.min(16,Math.max(10.5,cfg.size*.62)),css=`body{font-family:"${DOCF[cfg.font]}",SimSun,serif;font-size:${pt}pt;line-height:${cfg.lh};color:#222}p{margin:0 0 .8em;${cfg.indent?'text-indent:2em':''}}.ic{font-family:"${DOCF[cfg.nf]}",SimSun,serif;font-size:${pt-1}pt;color:${cfg.nc};border-left:3px solid #4A8B6F;padding:2px 0 2px 8px;margin:0 0 .8em}.ih{font-weight:bold}.ir{margin-left:1em}blockquote{border-left:3px solid #ddd;padding-left:10px;color:#888}`;
+  const a=e.target.dataset.a;if(!a)return;const d=doc(),nm=((d.title||'无标题')).replace(/[\\/:*?"<>|]/g,'_'),tt=((d.title||'')).trim();
+  if(a==='txt'){dl(new Blob([d.content||''],{type:'text/plain;charset=utf-8'}),nm+'.txt');closeSheet()}
+  else if(a==='cp'){copy(d.content||'');closeSheet()}
+  else{const pt=Math.min(16,Math.max(10.5,cfg.size*.62)),css=`body{font-family:"${DOCF[cfg.font]||'宋体'}",SimSun,serif;font-size:${pt}pt;line-height:${cfg.lh};color:#222}p{margin:0 0 .8em;${cfg.indent?'text-indent:2em':''}}.ic{font-family:"${DOCF[cfg.nf]||'宋体'}",SimSun,serif;font-size:${pt-1}pt;color:${cfg.nc};border-left:3px solid #4A8B6F;padding:2px 0 2px 8px;margin:0 0 .8em}.ih{font-weight:bold}.ir{margin-left:1em}blockquote{border-left:3px solid #ddd;padding-left:10px;color:#888}`;
    let body=build(d).replace(/<i class="av"[\s\S]*?<\/i>/g,'');
-   dl(new Blob(['\ufeff','<html xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>'+css+'</style></head><body>'+(d.title.trim()?'<h1>'+esc(d.title.trim())+'</h1>':'')+body+'</body></html>'],{type:'application/msword'}),nm+'.doc');closeSheet()}})}
+   dl(new Blob(['\ufeff','<html xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>'+css+'</style></head><body>'+(tt?'<h1>'+esc(tt)+'</h1>':'')+body+'</body></html>'],{type:'application/msword'}),nm+'.doc');closeSheet()}})}
 
 /* 我的资料 */
 function prof(){sheet('我的资料',`<div class="pr">${ava({author:me(),avatar:user.avatar},64)}<div><button class="pb g" data-a="up">上传头像</button><button class="pb g" data-a="cl">清除头像</button></div></div><input id="un" maxlength="16" placeholder="昵称（显示在批注里）" value="${esc(user.name)}"><button class="pb" data-a="sv">保存</button><p class="tip">昵称和头像只保存在本机浏览器。</p>`,e=>{
@@ -349,6 +418,44 @@ $('ai').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f||!/^image
  im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=128;const s=Math.min(im.width,im.height);c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,128,128);URL.revokeObjectURL(u);
   const n=$('un');if(n)user.name=n.value.trim().slice(0,16);user.avatar=c.toDataURL('image/jpeg',.85);put('gh.user',user);paintTop();prof();toast('头像已更新')};
  im.onerror=()=>toast('图片解析失败');im.src=u};
+
+/* 背景图上传 */
+$('bgi').onchange=e=>{
+  const f=e.target.files[0];e.target.value='';
+  if(!f||!/^image\//.test(f.type))return;
+  if(f.size>15*1024*1024)return toast('图片需小于 15MB');
+  const u=URL.createObjectURL(f),im=new Image();
+  im.onload=()=>{
+    const maxW=1920,sc=Math.min(1,maxW/im.width);
+    const c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*sc));c.height=Math.max(1,Math.round(im.height*sc));
+    c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
+    const old=cfg.bgImg;cfg.bgImg=c.toDataURL('image/jpeg',.82);
+    if(!tryPut(k('cfg'),cfg)){cfg.bgImg=old;return toast('背景图太大，本地存储空间不足')}
+    apply();toast('背景图已设置');
+    const y=sb.scrollTop;fonts();sb.scrollTop=y;
+  };
+  im.onerror=()=>{URL.revokeObjectURL(u);toast('图片解析失败')};
+  im.src=u;
+};
+
+/* 自定义字体上传 */
+$('fti').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';
+  if(!f)return;
+  if(f.size>10*1024*1024)return toast('字体文件需小于 10MB');
+  let name=f.name.replace(/\.(woff2?|ttf|otf)$/i,'').trim().slice(0,24)||'自定义字体';
+  const used=new Set(Object.keys(FONTS));let nn=name,i=2;
+  while(used.has(nn)){nn=name+' '+i++}name=nn;
+  const id=rid();
+  try{
+    const buf=await f.arrayBuffer();
+    await addFontFace(name,buf);
+    await idb.set('font:'+id,buf);
+    cfg.customFonts=(cfg.customFonts||[]).concat({n:name,id});
+    put(k('cfg'),cfg);apply();toast('字体已添加：'+name);
+    const y=sb.scrollTop;fonts();sb.scrollTop=y;
+  }catch(err){toast('字体加载失败，请换一个文件')}
+};
 
 /* ---------- 事件 ---------- */
 ed.oninput=()=>{st.q='';stat();later()};ti.oninput=later;
@@ -362,7 +469,7 @@ document.addEventListener('keydown',e=>{const m=e.ctrlKey||e.metaKey;
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){save();snap(true)}});
 addEventListener('beforeunload',save);
 
-apply();paintTop();load();
+apply();paintTop();load();loadCustomFonts();
 if('serviceWorker'in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 </script></body></html>
